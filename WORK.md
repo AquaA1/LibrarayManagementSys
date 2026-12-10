@@ -32,7 +32,7 @@
 
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
-| P3-01 | Create Supabase project and configure environment variables | Pending | `.env` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; Supabase JS client initializes without errors. |
+| P3-01 | Create Supabase project and configure environment variables | Completed | `.env` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (ignored by Git); `@supabase/supabase-js` installed and `src/lib/supabase.js` initialized; `BookCatalogPage` wired to `public.books` (note: `anon` requires `GRANT SELECT ON public.books TO anon, authenticated;` in Supabase). |
 | P3-02 | Provision database tables (`profiles`, `student_details`, `visitor_details`, `books`, `borrow_requests`, `borrowings`, `fines`) | Completed | SQL schema (`supabase/schema.sql`) created with all 7 tables, constraints, indexes (including partial unique pending-request index and composite fine-ownership FK), atomic `issue_book`/`return_book` RPCs, triggers, and `role` separated from `account_type`. |
 | P3-03 | Configure Row Level Security (RLS) policies and Storage bucket for book covers | Completed | RLS policies for all 7 tables and protected-field triggers implemented in `supabase/schema.sql`; setup instructions documented in `supabase/README.md`. |
 | P3-04 | Seed initial books and demo student/admin accounts for hackathon testing | Completed | Idempotent 10-book SQL seed script created in `supabase/seed.sql` (safe admin provisioning steps documented in `supabase/README.md`). |

@@ -1,16 +1,17 @@
-import { useMemo, useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, BookOpen } from 'lucide-react';
 import UserLayout from '../../layouts/UserLayout';
 import {
   Badge,
   Button,
   Card,
   EmptyState,
+  LoadingSpinner,
   Modal,
   SearchInput,
   Select,
 } from '../../components/ui';
-import { MOCK_BOOKS } from '../../data/mockUserData';
+import { supabase } from '../../lib/supabase';
 
 function BookCover({ src, title, modal = false }) {
   const [hasError, setHasError] = useState(false);
@@ -41,24 +42,51 @@ const AVAILABILITY_OPTIONS = [
 ];
 
 export default function BookCatalogPage() {
+  const [books, setBooks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [selectedBook, setSelectedBook] = useState(null);
   const [requestNotice, setRequestNotice] = useState('');
 
+  const fetchBooks = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    const { data, error: fetchError } = await supabase
+      .from('books')
+      .select('id, title, author, isbn, category, description, cover_url, total_copies, available_copies')
+      .order('title', { ascending: true });
+
+    if (fetchError) {
+      setError(fetchError.message || 'Failed to load books from the catalog.');
+      setBooks([]);
+    } else {
+      setBooks(data || []);
+    }
+
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchBooks();
+  }, [fetchBooks]);
+
   const categoryOptions = useMemo(() => {
-    const unique = Array.from(new Set(MOCK_BOOKS.map((book) => book.category)));
+    const unique = Array.from(new Set(books.map((book) => book.category).filter(Boolean)));
     return [
       { value: 'all', label: 'All Categories' },
       ...unique.map((cat) => ({ value: cat, label: cat })),
     ];
-  }, []);
+  }, [books]);
 
   const filteredBooks = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    return MOCK_BOOKS.filter((book) => {
+    return books.filter((book) => {
       const matchesSearch =
         !query ||
         book.title.toLowerCase().includes(query) ||
@@ -67,7 +95,7 @@ export default function BookCatalogPage() {
       const matchesCategory =
         categoryFilter === 'all' || book.category === categoryFilter;
 
-      const isAvailable = book.availableCopies > 0;
+      const isAvailable = book.available_copies > 0;
       const matchesAvailability =
         availabilityFilter === 'all' ||
         (availabilityFilter === 'available' && isAvailable) ||
@@ -75,7 +103,7 @@ export default function BookCatalogPage() {
 
       return matchesSearch && matchesCategory && matchesAvailability;
     });
-  }, [searchQuery, categoryFilter, availabilityFilter]);
+  }, [books, searchQuery, categoryFilter, availabilityFilter]);
 
   const openBookModal = (book) => {
     setSelectedBook(book);
@@ -90,7 +118,7 @@ export default function BookCatalogPage() {
   const handleRequestBook = () => {
     if (!selectedBook) return;
     setRequestNotice(
-      `Demo mode: Borrow request for "${selectedBook.title}" was not sent because no backend is connected yet.`
+      `Demo mode: Borrow request for "${selectedBook.title}" requires user authentication, which will be enabled in the next phase.`
     );
   };
 
@@ -130,7 +158,34 @@ export default function BookCatalogPage() {
           </div>
         </Card>
 
-        {filteredBooks.length === 0 ? (
+        {loading && (
+          <Card>
+            <LoadingSpinner label="Loading books from Supabase..." centered />
+          </Card>
+        )}
+
+        {!loading && error && (
+          <EmptyState
+            icon={AlertCircle}
+            title="Unable to load catalog"
+            description={error}
+            action={
+              <Button variant="secondary" size="sm" onClick={fetchBooks}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+
+        {!loading && !error && books.length === 0 && (
+          <EmptyState
+            icon={BookOpen}
+            title="No books in catalog"
+            description="The library catalog is currently empty."
+          />
+        )}
+
+        {!loading && !error && books.length > 0 && filteredBooks.length === 0 && (
           <EmptyState
             icon={BookOpen}
             title="No matching books found"
@@ -141,14 +196,16 @@ export default function BookCatalogPage() {
               </Button>
             }
           />
-        ) : (
+        )}
+
+        {!loading && !error && filteredBooks.length > 0 && (
           <div className="catalog-grid">
             {filteredBooks.map((book) => {
-              const isAvailable = book.availableCopies > 0;
+              const isAvailable = book.available_copies > 0;
               return (
                 <Card key={book.id}>
                   <div className="catalog-card">
-                    <BookCover src={book.coverUrl} title={book.title} />
+                    <BookCover src={book.cover_url} title={book.title} />
                     <div className="catalog-card__body">
                       <h3 className="catalog-card__title">{book.title}</h3>
                       <p className="catalog-card__author">{book.author}</p>
@@ -156,7 +213,7 @@ export default function BookCatalogPage() {
                         <Badge variant="neutral">{book.category}</Badge>
                         <Badge variant={isAvailable ? 'success' : 'danger'}>
                           {isAvailable
-                            ? `${book.availableCopies} of ${book.totalCopies} available`
+                            ? `${book.available_copies} of ${book.total_copies} available`
                             : 'Unavailable'}
                         </Badge>
                       </div>
@@ -191,10 +248,10 @@ export default function BookCatalogPage() {
               </Button>
               <Button
                 variant="primary"
-                disabled={selectedBook.availableCopies === 0}
+                disabled={selectedBook.available_copies === 0}
                 onClick={handleRequestBook}
               >
-                {selectedBook.availableCopies > 0 ? 'Request Book' : 'Currently Unavailable'}
+                {selectedBook.available_copies > 0 ? 'Request Book' : 'Currently Unavailable'}
               </Button>
             </>
           )
@@ -203,7 +260,7 @@ export default function BookCatalogPage() {
         {selectedBook && (
           <>
             <div className="book-modal__top">
-              <BookCover src={selectedBook.coverUrl} title={selectedBook.title} modal />
+              <BookCover src={selectedBook.cover_url} title={selectedBook.title} modal />
               <div className="book-modal__details">
                 <div className="book-modal__row">
                   <strong>Author:</strong> {selectedBook.author}
@@ -215,9 +272,9 @@ export default function BookCatalogPage() {
                   <strong>ISBN:</strong> <span className="mono">{selectedBook.isbn}</span>
                 </div>
                 <div>
-                  <Badge variant={selectedBook.availableCopies > 0 ? 'success' : 'danger'}>
-                    {selectedBook.availableCopies > 0
-                      ? `${selectedBook.availableCopies} of ${selectedBook.totalCopies} copies available`
+                  <Badge variant={selectedBook.available_copies > 0 ? 'success' : 'danger'}>
+                    {selectedBook.available_copies > 0
+                      ? `${selectedBook.available_copies} of ${selectedBook.total_copies} copies available`
                       : 'Unavailable (0 copies)'}
                   </Badge>
                 </div>
