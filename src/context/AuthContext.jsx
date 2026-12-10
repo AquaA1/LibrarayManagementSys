@@ -8,9 +8,14 @@ async function fetchUserProfile(userId) {
     .from('profiles')
     .select('id, full_name, email, phone, role, account_type')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
 
-  if (error || !profileData) {
+  if (error) {
+    console.error('Failed to fetch user profile:', error.message);
+    return null;
+  }
+
+  if (!profileData) {
     return null;
   }
 
@@ -18,20 +23,26 @@ async function fetchUserProfile(userId) {
   let publicLibraryId = null;
 
   if (profileData.account_type === 'student') {
-    const { data: studentData } = await supabase
+    const { data: studentData, error: studentError } = await supabase
       .from('student_details')
       .select('srn, department, semester')
       .eq('user_id', userId)
       .maybeSingle();
 
+    if (studentError) {
+      console.error('Failed to fetch student details:', studentError.message);
+    }
     srn = studentData?.srn || null;
   } else if (profileData.account_type === 'visitor') {
-    const { data: visitorData } = await supabase
+    const { data: visitorData, error: visitorError } = await supabase
       .from('visitor_details')
       .select('public_library_id')
       .eq('user_id', userId)
       .maybeSingle();
 
+    if (visitorError) {
+      console.error('Failed to fetch visitor details:', visitorError.message);
+    }
     publicLibraryId = visitorData?.public_library_id || null;
   }
 
@@ -83,9 +94,10 @@ export function AuthProvider({ children }) {
     };
   }, [loadSessionAndProfile]);
 
-  const refreshProfile = useCallback(async () => {
-    if (!user) return null;
-    const userProfile = await fetchUserProfile(user.id);
+  const refreshProfile = useCallback(async (userIdOverride) => {
+    const targetId = userIdOverride || user?.id;
+    if (!targetId) return null;
+    const userProfile = await fetchUserProfile(targetId);
     setProfile(userProfile);
     return userProfile;
   }, [user]);

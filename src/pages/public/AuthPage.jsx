@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { GraduationCap, Info, ShieldCheck, User, UserPlus } from 'lucide-react';
 import PublicLayout from '../../layouts/PublicLayout';
 import { Button, Card, Input, LoadingSpinner, Tabs } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
 const AUTH_MODES = [
@@ -27,6 +28,7 @@ export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { refreshProfile } = useAuth();
   const redirectTo = location.state?.from?.pathname
     ? `${location.state.from.pathname}${location.state.from.search || ''}`
     : null;
@@ -129,14 +131,25 @@ export default function AuthPage() {
           return;
         }
 
-        if (data.session) {
-          navigate(redirectTo || '/dashboard', { replace: true });
-        } else {
-          setAuthSuccess(
-            'Account created! Please check your email to confirm your address before signing in.'
-          );
-          setForm(INITIAL_FORM);
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setAuthError('An account with this email already exists. Please sign in instead.');
+          return;
         }
+
+        if (data?.session) {
+          await supabase.auth.signOut();
+        }
+
+        setForm((prev) => ({
+          ...INITIAL_FORM,
+          email: prev.email.trim(),
+        }));
+        setErrors({});
+        setMode('visitor-login');
+        setSearchParams({ mode: 'visitor-login' });
+        setAuthSuccess(
+          'Visitor account created successfully! You can now log in with your email and password.'
+        );
         return;
       }
 
@@ -156,9 +169,15 @@ export default function AuthPage() {
         .from('profiles')
         .select('role, account_type')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
-      if (profileError || !profile) {
+      if (profileError) {
+        await supabase.auth.signOut();
+        setAuthError(`Unable to load user profile: ${profileError.message}`);
+        return;
+      }
+
+      if (!profile) {
         await supabase.auth.signOut();
         setAuthError('User profile not found. Please contact the library administrator.');
         return;
@@ -175,6 +194,8 @@ export default function AuthPage() {
         setAuthError('Access denied. This account does not have admin privileges.');
         return;
       }
+
+      await refreshProfile(userId);
 
       if (profile.role === 'admin') {
         navigate('/admin', { replace: true });

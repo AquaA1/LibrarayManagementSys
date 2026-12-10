@@ -1,14 +1,9 @@
-import { useState } from 'react';
-import { BookOpen, Clock, History, IndianRupee } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, BookOpen, Clock, History, IndianRupee } from 'lucide-react';
 import UserLayout from '../../layouts/UserLayout';
-import { Badge, Card, EmptyState, Tabs } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, LoadingSpinner, Tabs } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import { MOCK_CURRENT_BORROWINGS } from '../../data/mockUserData';
-import {
-  MOCK_BORROWING_HISTORY,
-  MOCK_MY_FINES,
-  MOCK_MY_REQUESTS,
-} from '../../data/mockLibraryData';
+import { supabase } from '../../lib/supabase';
 
 const LIBRARY_TABS = [
   { id: 'requests', label: 'My Requests', icon: Clock },
@@ -17,16 +12,91 @@ const LIBRARY_TABS = [
   { id: 'fines', label: 'Fines', icon: IndianRupee },
 ];
 
+function formatDate(value) {
+  if (!value) return '—';
+  return String(value).slice(0, 10);
+}
+
+function getRequestBadgeVariant(status) {
+  if (status === 'approved') return 'success';
+  if (status === 'rejected') return 'danger';
+  return 'warning';
+}
+
+function formatStatusLabel(status) {
+  if (!status) return '';
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
 export default function MyLibraryPage() {
   const [activeTab, setActiveTab] = useState('requests');
-  const { profile, user } = useAuth();
+  const { profile, user, loading: authLoading } = useAuth();
+
+  const [requests, setRequests] = useState([]);
+  const [borrowings, setBorrowings] = useState([]);
+  const [fines, setFines] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const displayName = profile?.full_name || user?.email || 'Library Member';
   const isStudent = profile?.account_type === 'student';
   const accountLabel = profile?.role === 'admin' ? 'Admin' : isStudent ? 'Student' : 'Visitor';
-  const identifier = isStudent
-    ? profile?.srn || user?.email
-    : profile?.public_library_id || user?.email;
+  const identifier = authLoading
+    ? 'Loading...'
+    : !profile
+      ? 'Profile unavailable'
+      : isStudent
+        ? profile.srn || 'Not assigned'
+        : profile.public_library_id || 'Not assigned';
+
+  const fetchLibraryData = useCallback(async () => {
+    if (!user?.id) return;
+    setLoading(true);
+    setError('');
+
+    const [requestsRes, borrowingsRes, finesRes] = await Promise.all([
+      supabase
+        .from('borrow_requests')
+        .select('id, status, request_date, books(title)')
+        .eq('user_id', user.id)
+        .order('request_date', { ascending: false }),
+      supabase
+        .from('borrowings')
+        .select('id, issue_date, due_date, return_date, status, books(title)')
+        .eq('user_id', user.id)
+        .order('issue_date', { ascending: false }),
+      supabase
+        .from('fines')
+        .select('id, amount, overdue_days, payment_status, borrowings(books(title))')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const firstError = requestsRes.error || borrowingsRes.error || finesRes.error;
+    if (firstError) {
+      setError(firstError.message || 'Failed to load your library records.');
+    } else {
+      setRequests(requestsRes.data || []);
+      setBorrowings(borrowingsRes.data || []);
+      setFines(finesRes.data || []);
+    }
+
+    setLoading(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchLibraryData();
+  }, [fetchLibraryData]);
+
+  const currentLoans = useMemo(
+    () => borrowings.filter((b) => b.status !== 'returned'),
+    [borrowings]
+  );
+
+  const borrowingHistory = useMemo(
+    () => borrowings.filter((b) => b.status === 'returned'),
+    [borrowings]
+  );
 
   return (
     <UserLayout pageTitle="My Library">
@@ -55,9 +125,28 @@ export default function MyLibraryPage() {
           ariaLabel="My Library sections"
         />
 
-        {activeTab === 'requests' && (
+        {loading && (
+          <Card>
+            <LoadingSpinner label="Loading your library records..." centered />
+          </Card>
+        )}
+
+        {!loading && error && (
+          <EmptyState
+            icon={AlertCircle}
+            title="Unable to load library records"
+            description={error}
+            action={
+              <Button variant="secondary" size="sm" onClick={fetchLibraryData}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+
+        {!loading && !error && activeTab === 'requests' && (
           <Card title="My Requests" subtitle="Status of your submitted borrow requests">
-            {MOCK_MY_REQUESTS.length === 0 ? (
+            {requests.length === 0 ? (
               <EmptyState title="No borrow requests" description="You have not requested any books yet." />
             ) : (
               <div className="table-wrap">
@@ -70,12 +159,14 @@ export default function MyLibraryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_MY_REQUESTS.map((req) => (
+                    {requests.map((req) => (
                       <tr key={req.id}>
-                        <td style={{ fontWeight: 500 }}>{req.bookTitle}</td>
-                        <td className="mono">{req.requestDate}</td>
+                        <td style={{ fontWeight: 500 }}>{req.books?.title || 'Untitled Book'}</td>
+                        <td className="mono">{formatDate(req.request_date)}</td>
                         <td>
-                          <Badge variant={req.variant}>{req.status}</Badge>
+                          <Badge variant={getRequestBadgeVariant(req.status)}>
+                            {formatStatusLabel(req.status)}
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -86,9 +177,9 @@ export default function MyLibraryPage() {
           </Card>
         )}
 
-        {activeTab === 'borrowed' && (
+        {!loading && !error && activeTab === 'borrowed' && (
           <Card title="Currently Borrowed" subtitle="Active books checked out to your account">
-            {MOCK_CURRENT_BORROWINGS.length === 0 ? (
+            {currentLoans.length === 0 ? (
               <EmptyState title="No active borrowings" description="You have no books checked out right now." />
             ) : (
               <div className="table-wrap">
@@ -102,13 +193,15 @@ export default function MyLibraryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_CURRENT_BORROWINGS.map((loan) => (
+                    {currentLoans.map((loan) => (
                       <tr key={loan.id}>
-                        <td style={{ fontWeight: 500 }}>{loan.title}</td>
-                        <td className="mono">{loan.issueDate}</td>
-                        <td className="mono">{loan.dueDate}</td>
+                        <td style={{ fontWeight: 500 }}>{loan.books?.title || 'Untitled Book'}</td>
+                        <td className="mono">{formatDate(loan.issue_date)}</td>
+                        <td className="mono">{formatDate(loan.due_date)}</td>
                         <td>
-                          <Badge variant={loan.variant}>{loan.status}</Badge>
+                          <Badge variant={loan.status === 'overdue' ? 'danger' : 'success'}>
+                            {formatStatusLabel(loan.status)}
+                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -119,9 +212,9 @@ export default function MyLibraryPage() {
           </Card>
         )}
 
-        {activeTab === 'history' && (
+        {!loading && !error && activeTab === 'history' && (
           <Card title="Borrowing History" subtitle="Previously borrowed and returned books">
-            {MOCK_BORROWING_HISTORY.length === 0 ? (
+            {borrowingHistory.length === 0 ? (
               <EmptyState title="No borrowing history" description="Returned books will appear here." />
             ) : (
               <div className="table-wrap">
@@ -134,11 +227,11 @@ export default function MyLibraryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_BORROWING_HISTORY.map((item) => (
+                    {borrowingHistory.map((item) => (
                       <tr key={item.id}>
-                        <td style={{ fontWeight: 500 }}>{item.bookTitle}</td>
-                        <td className="mono">{item.issueDate}</td>
-                        <td className="mono">{item.returnDate}</td>
+                        <td style={{ fontWeight: 500 }}>{item.books?.title || 'Untitled Book'}</td>
+                        <td className="mono">{formatDate(item.issue_date)}</td>
+                        <td className="mono">{formatDate(item.return_date)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -148,9 +241,9 @@ export default function MyLibraryPage() {
           </Card>
         )}
 
-        {activeTab === 'fines' && (
+        {!loading && !error && activeTab === 'fines' && (
           <Card title="Fines" subtitle="Late return penalties in Indian Rupees (₹)">
-            {MOCK_MY_FINES.length === 0 ? (
+            {fines.length === 0 ? (
               <EmptyState title="No fines" description="You have no overdue fines on your account." />
             ) : (
               <div className="table-wrap">
@@ -164,14 +257,16 @@ export default function MyLibraryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_MY_FINES.map((fine) => (
+                    {fines.map((fine) => (
                       <tr key={fine.id}>
-                        <td style={{ fontWeight: 500 }}>{fine.bookTitle}</td>
-                        <td>{fine.overdueDays} days</td>
-                        <td className="mono">₹{fine.amountInr}</td>
+                        <td style={{ fontWeight: 500 }}>
+                          {fine.borrowings?.books?.title || 'Library Book'}
+                        </td>
+                        <td>{fine.overdue_days} days</td>
+                        <td className="mono">₹{fine.amount}</td>
                         <td>
-                          <Badge variant={fine.status === 'Paid' ? 'success' : 'danger'}>
-                            {fine.status}
+                          <Badge variant={fine.payment_status === 'paid' ? 'success' : 'danger'}>
+                            {formatStatusLabel(fine.payment_status)}
                           </Badge>
                         </td>
                       </tr>

@@ -57,7 +57,8 @@ export default function BookCatalogPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [selectedBook, setSelectedBook] = useState(null);
-  const [requestNotice, setRequestNotice] = useState('');
+  const [isRequesting, setIsRequesting] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState(null); // { type: 'success' | 'error', text: string }
 
   const fetchBooks = useCallback(async () => {
     setLoading(true);
@@ -114,23 +115,71 @@ export default function BookCatalogPage() {
 
   const openBookModal = (book) => {
     setSelectedBook(book);
-    setRequestNotice('');
+    setRequestFeedback(null);
   };
 
   const closeBookModal = () => {
     setSelectedBook(null);
-    setRequestNotice('');
+    setRequestFeedback(null);
   };
 
-  const handleRequestBook = () => {
+  const handleRequestBook = async () => {
     if (!selectedBook) return;
     if (!user) {
       navigate('/auth', { state: { from: location } });
       return;
     }
-    setRequestNotice(
-      `Signed in as ${user.email}: Borrow request submission for "${selectedBook.title}" will be wired to borrow_requests in the circulation phase.`
-    );
+
+    setIsRequesting(true);
+    setRequestFeedback(null);
+
+    try {
+      const { data: existing, error: checkError } = await supabase
+        .from('borrow_requests')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('book_id', selectedBook.id)
+        .eq('status', 'pending')
+        .maybeSingle();
+
+      if (checkError) {
+        setRequestFeedback({ type: 'error', text: checkError.message });
+        return;
+      }
+
+      if (existing) {
+        setRequestFeedback({
+          type: 'error',
+          text: `You already have a pending request for "${selectedBook.title}".`,
+        });
+        return;
+      }
+
+      const { error: insertError } = await supabase.from('borrow_requests').insert({
+        user_id: user.id,
+        book_id: selectedBook.id,
+        status: 'pending',
+      });
+
+      if (insertError) {
+        if (insertError.code === '23505') {
+          setRequestFeedback({
+            type: 'error',
+            text: `You already have a pending request for "${selectedBook.title}".`,
+          });
+        } else {
+          setRequestFeedback({ type: 'error', text: insertError.message });
+        }
+        return;
+      }
+
+      setRequestFeedback({
+        type: 'success',
+        text: `Borrow request submitted for "${selectedBook.title}". Status: pending.`,
+      });
+    } finally {
+      setIsRequesting(false);
+    }
   };
 
   const resetFilters = () => {
@@ -259,14 +308,16 @@ export default function BookCatalogPage() {
               </Button>
               <Button
                 variant="primary"
-                disabled={selectedBook.available_copies === 0}
+                disabled={selectedBook.available_copies === 0 || isRequesting}
                 onClick={handleRequestBook}
               >
                 {selectedBook.available_copies === 0
                   ? 'Currently Unavailable'
-                  : user
-                    ? 'Request Book'
-                    : 'Sign In to Request'}
+                  : isRequesting
+                    ? 'Submitting...'
+                    : user
+                      ? 'Request Book'
+                      : 'Sign In to Request'}
               </Button>
             </>
           )
@@ -300,9 +351,13 @@ export default function BookCatalogPage() {
               {selectedBook.description}
             </p>
 
-            {requestNotice && (
-              <div className="demo-alert" role="status" aria-live="polite">
-                {requestNotice}
+            {requestFeedback && (
+              <div
+                className={`alert-banner alert-banner--${requestFeedback.type}`}
+                role="status"
+                aria-live="polite"
+              >
+                <span>{requestFeedback.text}</span>
               </div>
             )}
           </>

@@ -53,9 +53,9 @@
 
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
-| P5-01 | Build Shared User Dashboard (`/dashboard`) | Completed | Displays Student or Visitor badge, identifier, 4 summary KPI cards, current borrowings table, recent activity list, and quick links using local mock data. |
-| P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Completed | Users can search by title/author, filter by category and availability, inspect book details in a modal with cover fallback, and see a demo notification on Request Book. |
-| P5-03 | Build My Library (`/my-library`) with 4 tabs | Completed | Profile summary at top plus 4 tabs (My Requests, Currently Borrowed, Borrowing History, Fines in ₹) using local mock data. |
+| P5-01 | Build Shared User Dashboard (`/dashboard`) | Completed | Connected to Supabase (`borrowings`, `borrow_requests`, `fines`, and `profiles`), displaying real user info, active loans, pending requests, fines in ₹, and loading/error/empty states. |
+| P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Completed | Connected to Supabase `books` and `borrow_requests` (inserts `pending` request, prevents duplicate pending requests, shows loading/error/empty states). |
+| P5-03 | Build My Library (`/my-library`) with 4 tabs | Completed | Connected to Supabase (`borrow_requests`, `borrowings`, `fines`) across all 4 tabs with loading, error, and empty states. |
 
 ---
 
@@ -63,12 +63,12 @@
 
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
-| P6-01 | Build Admin Overview tab | Completed | Displays 6 KPI cards (Total Books, Total Members, Issued Books, Available Books, Pending Requests, Overdue Books) and recent transactions table. |
-| P6-02 | Build Book Inventory tab with Add/Edit modals and cover upload | Completed | Admin can Add, Edit, and Delete books in local React state via a validated modal form (cover upload deferred to Supabase phase). |
-| P6-03 | Build Member Management tab with detail drawer | Completed | Admin can view all Students and Visitors, search by name/ID/email, and inspect member details in a modal. |
-| P6-04 | Build Circulation tab (Requests -> Issue -> Return) | Completed | Admin can Approve or Reject pending borrow requests in local React state with confirmation messages. |
-| P6-05 | Build Overdue and Fines tab | Completed | Admin can view overdue loans and fine amounts in INR (₹) with payment status. |
-| P6-06 | Build Reports and Analytics tab | Completed | Displays Most Borrowed Books list, Total Borrowing Transactions, Total Returns, and Outstanding Fines in INR (₹). |
+| P6-01 | Build Admin Overview tab | Completed | Connected to Supabase (`books`, `profiles`, `borrow_requests`, `borrowings`) with live KPIs and recent borrowings table. |
+| P6-02 | Build Book Inventory tab with Add/Edit modals and cover upload | Completed | Connected to Supabase `public.books` for listing, adding, editing, and deleting books (with delete confirmation modal). |
+| P6-03 | Build Member Management tab with detail drawer | Completed | Connected to Supabase `profiles` joined with `student_details(srn)` and `visitor_details(public_library_id)`, with search and View Details modal. |
+| P6-04 | Build Circulation tab (Requests -> Issue -> Return) | Completed | Connected to Supabase: Approve invokes `issue_book` RPC (locks `borrow_requests` & `books`, validates `pending` status, decrements copies, creates borrowing), Reject updates request status, Mark Returned invokes `return_book` RPC; `PUBLIC`/`anon` execute revoked (`supabase/circulation_rpcs.sql`). |
+| P6-05 | Build Overdue and Fines tab | Completed | Connected to Supabase `public.fines`; displays fines in INR (₹) and allows admin to mark unpaid fines as paid. |
+| P6-06 | Build Reports and Analytics tab | Completed | Displays live borrowing transactions, returns count, and live outstanding fines in INR (₹). |
 
 ---
 
