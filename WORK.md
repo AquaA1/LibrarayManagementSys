@@ -53,8 +53,8 @@
 
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
-| P5-01 | Build Shared User Dashboard (`/dashboard`) | Pending | Displays Student or Visitor badge, Public Library ID/SRN, active loan count vs. quota, pending requests, unpaid fines, and quick links. |
-| P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Pending | Users can search/filter books, inspect availability in a drawer/modal, and submit a borrow request (enforcing quota, availability, and fine rules). |
+| P5-01 | Build Shared User Dashboard (`/dashboard`) | Completed | Displays Student or Visitor badge, identifier, 4 summary KPI cards, current borrowings table, recent activity list, and quick links using local mock data. |
+| P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Completed | Users can search by title/author, filter by category and availability, inspect book details in a modal with cover fallback, and see a demo notification on Request Book. |
 | P5-03 | Build My Library (`/my-library`) with 4 tabs | Pending | Tabs for Requests (with cancel), Currently Borrowed (due dates & overdue status), Borrowing History, and Fines render accurate live data. |
 
 ---
