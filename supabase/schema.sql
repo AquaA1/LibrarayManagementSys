@@ -82,18 +82,23 @@ CREATE TABLE IF NOT EXISTS public.borrowings (
   return_date date,
   status text NOT NULL DEFAULT 'borrowed' CHECK (status IN ('borrowed', 'returned', 'overdue')),
   CONSTRAINT borrowings_due_after_issue CHECK (due_date >= issue_date),
-  CONSTRAINT borrowings_return_after_issue CHECK (return_date IS NULL OR return_date >= issue_date)
+  CONSTRAINT borrowings_return_after_issue CHECK (return_date IS NULL OR return_date >= issue_date),
+  CONSTRAINT borrowings_id_user_unique UNIQUE (id, user_id)
 );
 
 -- Late return fines (INR)
 CREATE TABLE IF NOT EXISTS public.fines (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  borrowing_id uuid NOT NULL UNIQUE REFERENCES public.borrowings(id) ON DELETE CASCADE,
+  borrowing_id uuid NOT NULL UNIQUE,
   amount numeric(10, 2) NOT NULL CHECK (amount >= 0),
   overdue_days integer NOT NULL CHECK (overdue_days >= 0),
   payment_status text NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('paid', 'unpaid')),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT fines_borrowing_owner_fk
+    FOREIGN KEY (borrowing_id, user_id)
+    REFERENCES public.borrowings(id, user_id)
+    ON DELETE CASCADE
 );
 
 -- ----------------------------------------------------------------------------
@@ -103,6 +108,9 @@ CREATE INDEX IF NOT EXISTS idx_books_category ON public.books(category);
 CREATE INDEX IF NOT EXISTS idx_books_title ON public.books(title);
 CREATE INDEX IF NOT EXISTS idx_borrow_requests_user_id ON public.borrow_requests(user_id);
 CREATE INDEX IF NOT EXISTS idx_borrow_requests_status ON public.borrow_requests(status);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_borrow_requests_pending_user_book
+  ON public.borrow_requests (user_id, book_id)
+  WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_borrowings_user_id ON public.borrowings(user_id);
 CREATE INDEX IF NOT EXISTS idx_borrowings_status ON public.borrowings(status);
 CREATE INDEX IF NOT EXISTS idx_fines_user_id ON public.fines(user_id);
@@ -332,3 +340,105 @@ CREATE POLICY "fines_update_admin"
 CREATE POLICY "fines_delete_admin"
   ON public.fines FOR DELETE
   USING (public.is_admin());
+
+
+-- ----------------------------------------------------------------------------
+-- 6. Circulation RPC Functions (Atomic Issue & Return Integrity)
+-- ----------------------------------------------------------------------------
+
+-- Atomically issue a book to a user (admin-only).
+-- Locks the book row to guarantee available_copies > 0 and decrements it once.
+CREATE OR REPLACE FUNCTION public.issue_book(
+  p_user_id uuid,
+  p_book_id uuid,
+  p_due_date date,
+  p_request_id uuid DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_available integer;
+  v_borrowing_id uuid;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+
+  SELECT available_copies
+  INTO v_available
+  FROM public.books
+  WHERE id = p_book_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Book not found';
+  END IF;
+
+  IF v_available <= 0 THEN
+    RAISE EXCEPTION 'No available copies for this book';
+  END IF;
+
+  UPDATE public.books
+  SET available_copies = available_copies - 1
+  WHERE id = p_book_id;
+
+  INSERT INTO public.borrowings (user_id, book_id, due_date, status)
+  VALUES (p_user_id, p_book_id, p_due_date, 'borrowed')
+  RETURNING id INTO v_borrowing_id;
+
+  IF p_request_id IS NOT NULL THEN
+    UPDATE public.borrow_requests
+    SET status = 'approved'
+    WHERE id = p_request_id AND status = 'pending';
+  END IF;
+
+  RETURN v_borrowing_id;
+END;
+$$;
+
+-- Atomically return a borrowed book (admin-only).
+-- Locks the borrowing row so it cannot be returned twice and increments available_copies once.
+CREATE OR REPLACE FUNCTION public.return_book(
+  p_borrowing_id uuid,
+  p_return_date date DEFAULT CURRENT_DATE
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_book_id uuid;
+  v_status text;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: admin access required';
+  END IF;
+
+  SELECT book_id, status
+  INTO v_book_id, v_status
+  FROM public.borrowings
+  WHERE id = p_borrowing_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Borrowing record not found';
+  END IF;
+
+  IF v_status = 'returned' THEN
+    RAISE EXCEPTION 'Borrowing has already been returned';
+  END IF;
+
+  UPDATE public.borrowings
+  SET status = 'returned',
+      return_date = p_return_date
+  WHERE id = p_borrowing_id;
+
+  UPDATE public.books
+  SET available_copies = available_copies + 1
+  WHERE id = v_book_id;
+END;
+$$;
