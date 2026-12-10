@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { BookOpen, Menu, X } from 'lucide-react';
 
 export default function SidebarShell({
@@ -11,8 +11,19 @@ export default function SidebarShell({
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
 
   const closeSidebar = () => setMobileOpen(false);
+
+  const isItemActive = (item, routerIsActive) => {
+    if (item.to.includes('?')) {
+      return `${location.pathname}${location.search}` === item.to;
+    }
+    if (item.end && location.search) {
+      return false;
+    }
+    return routerIsActive;
+  };
 
   return (
     <div className="app-shell">
@@ -55,7 +66,7 @@ export default function SidebarShell({
                 end={item.end}
                 onClick={closeSidebar}
                 className={({ isActive }) =>
-                  ['sidebar__link', isActive ? 'sidebar__link--active' : '']
+                  ['sidebar__link', isItemActive(item, isActive) ? 'sidebar__link--active' : '']
                     .filter(Boolean)
                     .join(' ')
                 }

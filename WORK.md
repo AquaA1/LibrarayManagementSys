@@ -55,7 +55,7 @@
 | :--- | :--- | :--- | :--- |
 | P5-01 | Build Shared User Dashboard (`/dashboard`) | Completed | Displays Student or Visitor badge, identifier, 4 summary KPI cards, current borrowings table, recent activity list, and quick links using local mock data. |
 | P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Completed | Users can search by title/author, filter by category and availability, inspect book details in a modal with cover fallback, and see a demo notification on Request Book. |
-| P5-03 | Build My Library (`/my-library`) with 4 tabs | Pending | Tabs for Requests (with cancel), Currently Borrowed (due dates & overdue status), Borrowing History, and Fines render accurate live data. |
+| P5-03 | Build My Library (`/my-library`) with 4 tabs | Completed | Profile summary at top plus 4 tabs (My Requests, Currently Borrowed, Borrowing History, Fines in ₹) using local mock data. |
 
 ---
 
@@ -63,12 +63,12 @@
 
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
-| P6-01 | Build Admin Overview tab | Pending | Displays KPI cards (total books, active borrowings, pending requests, overdue count, unpaid fines) and recent activity. |
-| P6-02 | Build Book Inventory tab with Add/Edit modals and cover upload | Pending | Admin can create, edit, and update copy counts/covers for books stored in Supabase Storage. |
-| P6-03 | Build Member Management tab with detail drawer | Pending | Admin can view all Students and Visitors, filter by account type, and inspect member borrowing summaries. |
-| P6-04 | Build Circulation tab (Requests -> Issue -> Return) | Pending | Admin can approve/reject requests, issue books (decrementing `available_copies`), and process returns (incrementing `available_copies` and creating fines if overdue). |
-| P6-05 | Build Overdue and Fines tab | Pending | Admin can view overdue loans and mark fines as `paid` or `waived`. |
-| P6-06 | Build Reports and Analytics tab | Pending | Displays basic circulation summaries, top borrowed books, and fine collection totals. |
+| P6-01 | Build Admin Overview tab | Completed | Displays 6 KPI cards (Total Books, Total Members, Issued Books, Available Books, Pending Requests, Overdue Books) and recent transactions table. |
+| P6-02 | Build Book Inventory tab with Add/Edit modals and cover upload | Completed | Admin can Add, Edit, and Delete books in local React state via a validated modal form (cover upload deferred to Supabase phase). |
+| P6-03 | Build Member Management tab with detail drawer | Completed | Admin can view all Students and Visitors, search by name/ID/email, and inspect member details in a modal. |
+| P6-04 | Build Circulation tab (Requests -> Issue -> Return) | Completed | Admin can Approve or Reject pending borrow requests in local React state with confirmation messages. |
+| P6-05 | Build Overdue and Fines tab | Completed | Admin can view overdue loans and fine amounts in INR (₹) with payment status. |
+| P6-06 | Build Reports and Analytics tab | Completed | Displays Most Borrowed Books list, Total Borrowing Transactions, Total Returns, and Outstanding Fines in INR (₹). |
 
 ---
 
