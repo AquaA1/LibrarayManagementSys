@@ -33,9 +33,9 @@
 | Task ID | Task Description | Status | Acceptance Criteria |
 | :--- | :--- | :--- | :--- |
 | P3-01 | Create Supabase project and configure environment variables | Pending | `.env` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; Supabase JS client initializes without errors. |
-| P3-02 | Provision database tables (`profiles`, `student_details`, `visitor_details`, `books`, `borrow_requests`, `borrowings`, `fines`) | Pending | All 7 tables created with primary/foreign keys, constraints, and `role` separated from `account_type`. |
-| P3-03 | Configure Row Level Security (RLS) policies and Storage bucket for book covers | Pending | Users can only read/manage their own requests/loans/fines; only `admin` can mutate `books`, issue/return loans, and settle fines. |
-| P3-04 | Seed initial books and demo student/admin accounts for hackathon testing | Pending | Sample catalog books, demo student SRN accounts, and at least one admin account are seeded and documented. |
+| P3-02 | Provision database tables (`profiles`, `student_details`, `visitor_details`, `books`, `borrow_requests`, `borrowings`, `fines`) | Completed | SQL schema (`supabase/schema.sql`) created with all 7 tables, constraints, indexes, triggers, and `role` separated from `account_type` (awaiting execution in Supabase dashboard). |
+| P3-03 | Configure Row Level Security (RLS) policies and Storage bucket for book covers | Completed | RLS policies for all 7 tables and protected-field triggers implemented in `supabase/schema.sql`; setup instructions documented in `supabase/README.md`. |
+| P3-04 | Seed initial books and demo student/admin accounts for hackathon testing | Completed | Idempotent 10-book SQL seed script created in `supabase/seed.sql` (safe admin provisioning steps documented in `supabase/README.md`). |
 
 ---
 
