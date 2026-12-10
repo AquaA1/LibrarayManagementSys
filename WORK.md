@@ -1,0 +1,80 @@
+# BookNest — Phase-Wise Work Tracker
+
+**Status Legend:** `Pending` | `In Progress` | `Completed` | `Blocked`
+
+---
+
+## Phase 1: Project Blueprint & Planning
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P1-01 | Define project scope, user roles, 6-page architecture, and DB schema in `PROJECT.md` | Completed | `PROJECT.md` exists in root, documents all 3 access types, 6 pages, 7 entities, and demo student auth note. |
+| P1-02 | Define design tokens, layout rules, and component specs in `DESIGN.md` | Completed | `DESIGN.md` exists in root, includes all 6 initial tokens, typography, sidebar, cards, tables, modals, and responsive rules. |
+| P1-03 | Create phase-wise task tracker in `WORK.md` | Completed | `WORK.md` exists in root with Task ID, description, status, and acceptance criteria for all phases. |
+
+---
+
+## Phase 2: Project Setup & Design System Foundation
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P2-01 | Initialize React + Vite (JavaScript) project and configure routing | Completed | Vite dev server runs cleanly; client-side routes exist for `/`, `/auth`, `/dashboard`, `/catalog`, `/my-library`, and `/admin` plus 404 fallback. |
+| P2-02 | Implement CSS design tokens and base global styles | Completed | CSS variables in `DESIGN.md` are loaded globally; typography, reset, and utility classes match design specs. |
+| P2-03 | Build shared layout shell (Dark Navy Sidebar, Top Bar, Responsive Drawer) and reusable UI primitives | Completed | Sidebar highlights active route in `#D9F46B`; responsive mobile drawer works; reusable Button, Card, Badge, Input, SearchInput, Select, Modal, Tabs, LoadingSpinner, and EmptyState components exist. |
+
+**Task 02 Notes (P2-01):**
+- **Dependencies installed:** `react` (`^19.3.1`), `react-dom` (`^19.3.1`), `react-router-dom` (`^7.18.7`), `lucide-react` (`^1.89.0`); devDependencies: `vite` (`^8.4.2`), `@vitejs/plugin-react` (`^6.3.1`).
+- **Files created:** `package.json`, `vite.config.js`, `index.html`, `.gitignore`, `src/main.jsx`, `src/App.jsx`, `src/styles/index.css`, `src/routes/AppRoutes.jsx`, `src/pages/public/LandingPage.jsx`, `src/pages/public/AuthPage.jsx`, `src/pages/public/NotFoundPage.jsx`, `src/pages/user/UserDashboardPage.jsx`, `src/pages/user/BookCatalogPage.jsx`, `src/pages/user/MyLibraryPage.jsx`, `src/pages/admin/AdminDashboardPage.jsx`.
+
+---
+
+## Phase 3: Supabase Backend & Database Schema
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P3-01 | Create Supabase project and configure environment variables | Pending | `.env` holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; Supabase JS client initializes without errors. |
+| P3-02 | Provision database tables (`profiles`, `student_details`, `visitor_details`, `books`, `borrow_requests`, `borrowings`, `fines`) | Pending | All 7 tables created with primary/foreign keys, constraints, and `role` separated from `account_type`. |
+| P3-03 | Configure Row Level Security (RLS) policies and Storage bucket for book covers | Pending | Users can only read/manage their own requests/loans/fines; only `admin` can mutate `books`, issue/return loans, and settle fines. |
+| P3-04 | Seed initial books and demo student/admin accounts for hackathon testing | Pending | Sample catalog books, demo student SRN accounts, and at least one admin account are seeded and documented. |
+
+---
+
+## Phase 4: Public Pages & Authentication
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P4-01 | Build Landing Page (`/`) | Pending | Clean SaaS landing page introducing BookNest, access types, and navigation to `/auth` and `/catalog`. |
+| P4-02 | Build Authentication Page (`/auth`) with mode switcher | Pending | Supports Student Login (demo SRN auth clearly labeled), Visitor Login, Visitor Registration (auto-generates unique Public Library ID), and Admin Login. |
+| P4-03 | Implement Auth Context and Route Guards | Pending | Unauthenticated users are redirected from protected routes; `user` role cannot access `/admin`; `admin` routes to `/admin`. |
+
+---
+
+## Phase 5: Shared User Experience (Students & Visitors)
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P5-01 | Build Shared User Dashboard (`/dashboard`) | Pending | Displays Student or Visitor badge, Public Library ID/SRN, active loan count vs. quota, pending requests, unpaid fines, and quick links. |
+| P5-02 | Build Book Catalog (`/catalog`) with search, category filter, and Book Detail drawer/modal | Pending | Users can search/filter books, inspect availability in a drawer/modal, and submit a borrow request (enforcing quota, availability, and fine rules). |
+| P5-03 | Build My Library (`/my-library`) with 4 tabs | Pending | Tabs for Requests (with cancel), Currently Borrowed (due dates & overdue status), Borrowing History, and Fines render accurate live data. |
+
+---
+
+## Phase 6: Admin / Librarian Dashboard
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P6-01 | Build Admin Overview tab | Pending | Displays KPI cards (total books, active borrowings, pending requests, overdue count, unpaid fines) and recent activity. |
+| P6-02 | Build Book Inventory tab with Add/Edit modals and cover upload | Pending | Admin can create, edit, and update copy counts/covers for books stored in Supabase Storage. |
+| P6-03 | Build Member Management tab with detail drawer | Pending | Admin can view all Students and Visitors, filter by account type, and inspect member borrowing summaries. |
+| P6-04 | Build Circulation tab (Requests -> Issue -> Return) | Pending | Admin can approve/reject requests, issue books (decrementing `available_copies`), and process returns (incrementing `available_copies` and creating fines if overdue). |
+| P6-05 | Build Overdue and Fines tab | Pending | Admin can view overdue loans and mark fines as `paid` or `waived`. |
+| P6-06 | Build Reports and Analytics tab | Pending | Displays basic circulation summaries, top borrowed books, and fine collection totals. |
+
+---
+
+## Phase 7: Verification & Polish
+
+| Task ID | Task Description | Status | Acceptance Criteria |
+| :--- | :--- | :--- | :--- |
+| P7-01 | End-to-end manual QA across Student, Visitor, and Admin flows | Pending | All 6 pages and secondary modals/drawers/tabs work cleanly on desktop and mobile viewports without console errors. |
+| P7-02 | Security & RLS verification | Pending | Verified that `user` accounts cannot escalate roles or mutate inventory/other users' records. |

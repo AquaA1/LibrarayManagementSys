@@ -1,0 +1,70 @@
+:root {
+  /* Core Palette (DESIGN.md) */
+  --color-sidebar: #1D1C30;
+  --color-primary: #D9F46B;
+  --color-primary-hover: #CBE855;
+  --color-background: #F4F5F6;
+  --color-surface: #E8EAED;
+  --color-text: #171821;
+  --color-muted: #777B85;
+
+  /* Supporting Neutrals */
+  --color-card: #FFFFFF;
+  --color-border: #E0E2E7;
+  --color-row-hover: #F9FAFB;
+  --color-primary-text: #171821;
+  --color-sidebar-text: #FFFFFF;
+  --color-sidebar-muted: #9A9CB0;
+  --color-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --color-backdrop: rgba(23, 24, 33, 0.45);
+  --color-focus-ring: rgba(29, 28, 48, 0.14);
+
+  /* Status Colors (Restrained) */
+  --color-success: #1F8A4C;
+  --color-success-bg: #E7F5EC;
+  --color-warning: #B4690E;
+  --color-warning-bg: #FEF3E2;
+  --color-danger: #C53030;
+  --color-danger-bg: #FDECEC;
+  --color-danger-hover: #FAD6D6;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  --text-h1: 1.5rem;
+  --text-h2: 1.125rem;
+  --text-h3: 1rem;
+  --text-body: 0.875rem;
+  --text-label: 0.8125rem;
+  --text-caption: 0.75rem;
+
+  /* Spacing (4px base unit) */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Border Radii */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 9999px;
+
+  /* Shadows (Minimal) */
+  --shadow-none: none;
+  --shadow-overlay: 0 4px 16px rgba(23, 24, 33, 0.08);
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+  --transition-normal: 200ms ease;
+
+  /* Layout Dimensions */
+  --sidebar-width: 240px;
+  --topbar-height: 64px;
+  --container-max: 1280px;
+  --public-container-max: 1200px;
+  --auth-card-max: 440px;
+  --modal-max: 520px;
+}
