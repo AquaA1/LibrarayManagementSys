@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import UserLayout from '../../layouts/UserLayout';
 import { Badge, Button, Card } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import {
   MOCK_CURRENT_BORROWINGS,
   MOCK_RECENT_ACTIVITY,
@@ -15,7 +16,13 @@ import {
 } from '../../data/mockUserData';
 
 export default function UserDashboardPage() {
-  const isStudent = MOCK_USER.accountType === 'student';
+  const { profile, user } = useAuth();
+  const displayName = profile?.full_name || user?.email || 'Library Member';
+  const isStudent = profile?.account_type === 'student';
+  const accountLabel = profile?.role === 'admin' ? 'Admin' : isStudent ? 'Student' : 'Visitor';
+  const identifier = isStudent
+    ? profile?.srn || user?.email
+    : profile?.public_library_id || user?.email;
 
   const summaryCards = [
     {
@@ -47,14 +54,13 @@ export default function UserDashboardPage() {
           <div className="welcome-banner">
             <div className="welcome-banner__info">
               <div className="welcome-banner__title-row">
-                <h2>Welcome back, {MOCK_USER.name}</h2>
-                <Badge variant={isStudent ? 'primary' : 'neutral'}>
-                  {isStudent ? 'Student' : 'Visitor'}
-                </Badge>
+                <h2>Welcome back, {displayName}</h2>
+                <Badge variant={isStudent ? 'primary' : 'neutral'}>{accountLabel}</Badge>
               </div>
               <p style={{ color: 'var(--color-muted)', fontSize: 'var(--text-label)' }}>
-                ID: <span className="mono">{MOCK_USER.identifier}</span> — Manage your borrowed
-                books, requests, and library activity.
+                {isStudent ? 'SRN' : 'Library ID'}:{' '}
+                <span className="mono">{identifier}</span> — Manage your borrowed books, requests,
+                and library activity.
               </p>
             </div>
 

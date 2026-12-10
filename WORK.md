@@ -45,7 +45,7 @@
 | :--- | :--- | :--- | :--- |
 | P4-01 | Build Landing Page (`/`) | Completed | Clean SaaS landing page introducing BookNest, featured sample books, About section, and navigation to `/auth` and `/catalog`. |
 | P4-02 | Build Authentication Page (`/auth`) with mode switcher | Completed | Supports Student Login (demo SRN flow note), Visitor Login, Visitor Registration (with frontend validation), and Admin Login in frontend demo mode. |
-| P4-03 | Implement Auth Context and Route Guards | Pending | Unauthenticated users are redirected from protected routes; `user` role cannot access `/admin`; `admin` routes to `/admin`. |
+| P4-03 | Implement Auth Context and Route Guards | Completed | `AuthContext` (`src/context/AuthContext.jsx`) restores sessions via `getSession`/`onAuthStateChange`, fetches `profiles` + `student_details`/`visitor_details`, and `RequireAuth`/`RequireAdmin` protect `/dashboard`, `/my-library`, and `/admin`. |
 
 ---
 

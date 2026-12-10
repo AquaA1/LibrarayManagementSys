@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GraduationCap, Info, ShieldCheck, User, UserPlus } from 'lucide-react';
 import PublicLayout from '../../layouts/PublicLayout';
-import { Badge, Button, Card, Input, LoadingSpinner, Tabs } from '../../components/ui';
+import { Button, Card, Input, LoadingSpinner, Tabs } from '../../components/ui';
+import { supabase } from '../../lib/supabase';
 
 const AUTH_MODES = [
   { id: 'student', label: 'Student Login', icon: GraduationCap },
@@ -12,7 +13,6 @@ const AUTH_MODES = [
 ];
 
 const INITIAL_FORM = {
-  srn: '',
   fullName: '',
   email: '',
   phone: '',
@@ -25,6 +25,12 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from?.pathname
+    ? `${location.state.from.pathname}${location.state.from.search || ''}`
+    : null;
+
   const modeParam = searchParams.get('mode');
   const initialMode = AUTH_MODES.some((m) => m.id === modeParam) ? modeParam : 'student';
 
@@ -32,7 +38,8 @@ export default function AuthPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [demoMessage, setDemoMessage] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authSuccess, setAuthSuccess] = useState('');
 
   useEffect(() => {
     if (modeParam && AUTH_MODES.some((m) => m.id === modeParam)) {
@@ -43,7 +50,8 @@ export default function AuthPage() {
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
     setErrors({});
-    setDemoMessage('');
+    setAuthError('');
+    setAuthSuccess('');
     setSearchParams({ mode: nextMode });
   };
 
@@ -53,42 +61,29 @@ export default function AuthPage() {
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: '' }));
     }
-    if (demoMessage) {
-      setDemoMessage('');
-    }
+    if (authError) setAuthError('');
+    if (authSuccess) setAuthSuccess('');
   };
 
   const validate = () => {
     const nextErrors = {};
 
-    if (mode === 'student') {
-      if (!form.srn.trim()) nextErrors.srn = 'SRN is required.';
-      if (!form.password.trim()) nextErrors.password = 'Password is required.';
+    if (!form.email.trim()) {
+      nextErrors.email = 'Email is required.';
+    } else if (!EMAIL_REGEX.test(form.email.trim())) {
+      nextErrors.email = 'Enter a valid email address.';
     }
 
-    if (mode === 'visitor-login' || mode === 'admin') {
-      if (!form.email.trim()) {
-        nextErrors.email = 'Email is required.';
-      } else if (!EMAIL_REGEX.test(form.email.trim())) {
-        nextErrors.email = 'Enter a valid email address.';
-      }
-      if (!form.password.trim()) nextErrors.password = 'Password is required.';
+    if (!form.password.trim()) {
+      nextErrors.password = 'Password is required.';
+    } else if (mode === 'visitor-register' && form.password.length < 6) {
+      nextErrors.password = 'Password must be at least 6 characters.';
     }
 
     if (mode === 'visitor-register') {
       if (!form.fullName.trim()) nextErrors.fullName = 'Full name is required.';
-      if (!form.email.trim()) {
-        nextErrors.email = 'Email is required.';
-      } else if (!EMAIL_REGEX.test(form.email.trim())) {
-        nextErrors.email = 'Enter a valid email address.';
-      }
       if (!form.phone.trim()) nextErrors.phone = 'Phone number is required.';
       if (!form.address.trim()) nextErrors.address = 'Address is required.';
-      if (!form.password.trim()) {
-        nextErrors.password = 'Password is required.';
-      } else if (form.password.length < 6) {
-        nextErrors.password = 'Password must be at least 6 characters.';
-      }
       if (!form.confirmPassword.trim()) {
         nextErrors.confirmPassword = 'Please confirm your password.';
       } else if (form.password !== form.confirmPassword) {
@@ -99,7 +94,7 @@ export default function AuthPage() {
     return nextErrors;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -108,15 +103,87 @@ export default function AuthPage() {
     }
 
     setIsSubmitting(true);
-    setDemoMessage('');
+    setAuthError('');
+    setAuthSuccess('');
 
-    setTimeout(() => {
+    const email = form.email.trim();
+    const password = form.password;
+
+    try {
+      if (mode === 'visitor-register') {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: form.fullName.trim(),
+              phone: form.phone.trim(),
+              address: form.address.trim(),
+              account_type: 'visitor',
+            },
+          },
+        });
+
+        if (error) {
+          setAuthError(error.message);
+          return;
+        }
+
+        if (data.session) {
+          navigate(redirectTo || '/dashboard', { replace: true });
+        } else {
+          setAuthSuccess(
+            'Account created! Please check your email to confirm your address before signing in.'
+          );
+          setForm(INITIAL_FORM);
+        }
+        return;
+      }
+
+      // Sign-in flows: Student, Visitor Login, Admin
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+
+      const userId = data.user?.id;
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role, account_type')
+        .eq('id', userId)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        setAuthError('User profile not found. Please contact the library administrator.');
+        return;
+      }
+
+      if (mode === 'student' && profile.account_type !== 'student') {
+        await supabase.auth.signOut();
+        setAuthError('This account is not registered as a student.');
+        return;
+      }
+
+      if (mode === 'admin' && profile.role !== 'admin') {
+        await supabase.auth.signOut();
+        setAuthError('Access denied. This account does not have admin privileges.');
+        return;
+      }
+
+      if (profile.role === 'admin') {
+        navigate('/admin', { replace: true });
+      } else {
+        navigate(redirectTo || '/dashboard', { replace: true });
+      }
+    } finally {
       setIsSubmitting(false);
-      const modeLabel = AUTH_MODES.find((m) => m.id === mode)?.label || 'Authentication';
-      setDemoMessage(
-        `${modeLabel} is in frontend demo mode. No backend authentication was performed.`
-      );
-    }, 450);
+    }
   };
 
   return (
@@ -125,7 +192,6 @@ export default function AuthPage() {
         <Card
           title="Access BookNest"
           subtitle="Choose your access type to sign in or register."
-          action={<Badge variant="neutral">Frontend Demo</Badge>}
         >
           <Tabs
             tabs={AUTH_MODES}
@@ -140,16 +206,17 @@ export default function AuthPage() {
                 <div className="auth-notice auth-notice--info" role="note">
                   <Info size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Student authentication is currently a demo flow and will be connected to the
-                    agreed authentication approach later.
+                    Sign in using your provisioned college email and password. Your SRN is linked to
+                    your student profile.
                   </span>
                 </div>
                 <Input
-                  label="SRN (Student Registration Number)"
-                  placeholder="e.g., PES1UG23CS001"
-                  value={form.srn}
-                  onChange={handleChange('srn')}
-                  error={errors.srn}
+                  label="College Email"
+                  type="email"
+                  placeholder="student@college.edu"
+                  value={form.email}
+                  onChange={handleChange('email')}
+                  error={errors.email}
                   disabled={isSubmitting}
                   required
                 />
@@ -283,16 +350,21 @@ export default function AuthPage() {
               </>
             )}
 
-            {demoMessage && (
-              <div className="auth-notice auth-notice--demo" role="status" aria-live="polite">
-                <Info size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{demoMessage}</span>
+            {authError && (
+              <div className="alert-banner alert-banner--error" role="alert">
+                <span>{authError}</span>
+              </div>
+            )}
+
+            {authSuccess && (
+              <div className="alert-banner alert-banner--success" role="status" aria-live="polite">
+                <span>{authSuccess}</span>
               </div>
             )}
 
             <Button type="submit" variant="primary" fullWidth disabled={isSubmitting}>
               {isSubmitting ? (
-                <LoadingSpinner label="Validating..." />
+                <LoadingSpinner label="Please wait..." />
               ) : mode === 'visitor-register' ? (
                 'Create Visitor Account'
               ) : (

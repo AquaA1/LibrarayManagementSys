@@ -6,17 +6,28 @@ import BookCatalogPage from '../pages/user/BookCatalogPage';
 import MyLibraryPage from '../pages/user/MyLibraryPage';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import NotFoundPage from '../pages/public/NotFoundPage';
+import { RequireAdmin, RequireAuth } from './ProtectedRoute';
 
 export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/auth" element={<AuthPage />} />
-        <Route path="/dashboard" element={<UserDashboardPage />} />
         <Route path="/catalog" element={<BookCatalogPage />} />
-        <Route path="/my-library" element={<MyLibraryPage />} />
-        <Route path="/admin" element={<AdminDashboardPage />} />
+
+        {/* Authenticated User Routes (Students + Visitors + Admins) */}
+        <Route element={<RequireAuth />}>
+          <Route path="/dashboard" element={<UserDashboardPage />} />
+          <Route path="/my-library" element={<MyLibraryPage />} />
+        </Route>
+
+        {/* Admin-Only Routes */}
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
+        </Route>
+
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

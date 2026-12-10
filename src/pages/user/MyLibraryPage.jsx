@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { BookOpen, Clock, History, IndianRupee } from 'lucide-react';
 import UserLayout from '../../layouts/UserLayout';
 import { Badge, Card, EmptyState, Tabs } from '../../components/ui';
-import { MOCK_CURRENT_BORROWINGS, MOCK_USER } from '../../data/mockUserData';
+import { useAuth } from '../../context/AuthContext';
+import { MOCK_CURRENT_BORROWINGS } from '../../data/mockUserData';
 import {
   MOCK_BORROWING_HISTORY,
   MOCK_MY_FINES,
@@ -18,7 +19,14 @@ const LIBRARY_TABS = [
 
 export default function MyLibraryPage() {
   const [activeTab, setActiveTab] = useState('requests');
-  const isStudent = MOCK_USER.accountType === 'student';
+  const { profile, user } = useAuth();
+
+  const displayName = profile?.full_name || user?.email || 'Library Member';
+  const isStudent = profile?.account_type === 'student';
+  const accountLabel = profile?.role === 'admin' ? 'Admin' : isStudent ? 'Student' : 'Visitor';
+  const identifier = isStudent
+    ? profile?.srn || user?.email
+    : profile?.public_library_id || user?.email;
 
   return (
     <UserLayout pageTitle="My Library">
@@ -26,16 +34,14 @@ export default function MyLibraryPage() {
         <Card>
           <div className="profile-summary">
             <div className="welcome-banner__title-row">
-              <h2>{MOCK_USER.name}</h2>
-              <Badge variant={isStudent ? 'primary' : 'neutral'}>
-                {isStudent ? 'Student' : 'Visitor'}
-              </Badge>
+              <h2>{displayName}</h2>
+              <Badge variant={isStudent ? 'primary' : 'neutral'}>{accountLabel}</Badge>
             </div>
             <div className="profile-summary__meta">
               <span>
                 {isStudent ? 'Student SRN' : 'Visitor Library ID'}:{' '}
                 <strong className="mono" style={{ color: 'var(--color-text)' }}>
-                  {MOCK_USER.identifier}
+                  {identifier}
                 </strong>
               </span>
             </div>

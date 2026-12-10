@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, BookOpen } from 'lucide-react';
+import PublicLayout from '../../layouts/PublicLayout';
 import UserLayout from '../../layouts/UserLayout';
 import {
   Badge,
@@ -11,6 +13,7 @@ import {
   SearchInput,
   Select,
 } from '../../components/ui';
+import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 
 function BookCover({ src, title, modal = false }) {
@@ -42,6 +45,10 @@ const AVAILABILITY_OPTIONS = [
 ];
 
 export default function BookCatalogPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -117,8 +124,12 @@ export default function BookCatalogPage() {
 
   const handleRequestBook = () => {
     if (!selectedBook) return;
+    if (!user) {
+      navigate('/auth', { state: { from: location } });
+      return;
+    }
     setRequestNotice(
-      `Demo mode: Borrow request for "${selectedBook.title}" requires user authentication, which will be enabled in the next phase.`
+      `Signed in as ${user.email}: Borrow request submission for "${selectedBook.title}" will be wired to borrow_requests in the circulation phase.`
     );
   };
 
@@ -128,8 +139,8 @@ export default function BookCatalogPage() {
     setAvailabilityFilter('all');
   };
 
-  return (
-    <UserLayout pageTitle="Book Catalog">
+  const content = (
+    <>
       <div className="catalog">
         <Card
           title="Browse Library Books"
@@ -251,7 +262,11 @@ export default function BookCatalogPage() {
                 disabled={selectedBook.available_copies === 0}
                 onClick={handleRequestBook}
               >
-                {selectedBook.available_copies > 0 ? 'Request Book' : 'Currently Unavailable'}
+                {selectedBook.available_copies === 0
+                  ? 'Currently Unavailable'
+                  : user
+                    ? 'Request Book'
+                    : 'Sign In to Request'}
               </Button>
             </>
           )
@@ -293,6 +308,12 @@ export default function BookCatalogPage() {
           </>
         )}
       </Modal>
-    </UserLayout>
+    </>
+  );
+
+  return user ? (
+    <UserLayout pageTitle="Book Catalog">{content}</UserLayout>
+  ) : (
+    <PublicLayout>{content}</PublicLayout>
   );
 }
